@@ -1,0 +1,807 @@
+{
+  "info": {
+    "name": "NutriApp - Core API Tests",
+    "description": "Pruebas end-to-end para categorías, alimentos, recetas, escalado, menús, adecuación, compras consolidadas, exportaciones y permisos por rol (ADMIN / ASISTENTE / COCINA).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/api" },
+    { "key": "admin_user", "value": "admin" },
+    { "key": "admin_pass", "value": "admin123" },
+    { "key": "asistente_user", "value": "asistente" },
+    { "key": "asistente_pass", "value": "asistente123" },
+    { "key": "cocina_user", "value": "cocina" },
+    { "key": "cocina_pass", "value": "cocina123" },
+    { "key": "admin_token", "value": "" },
+    { "key": "asistente_token", "value": "" },
+    { "key": "cocina_token", "value": "" },
+    { "key": "food_pollo_id", "value": "" },
+    { "key": "food_arroz_id", "value": "" },
+    { "key": "food_asist_id", "value": "" },
+    { "key": "recipe_id", "value": "" },
+    { "key": "menu_id", "value": "" },
+    { "key": "menu_copy_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth (Tokens por Rol)",
+      "item": [
+        {
+          "name": "Login ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const token = j.access || j.access_token || j.token;",
+                  "pm.test('Token recibido', () => pm.expect(token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('admin_token', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{admin_user}}\", \"password\": \"{{admin_pass}}\"}"
+            },
+            "url": "{{base_url}}/auth/login"
+          }
+        },
+        {
+          "name": "Login ASISTENTE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const token = j.access || j.access_token || j.token;",
+                  "pm.test('Token recibido', () => pm.expect(token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('asistente_token', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{asistente_user}}\", \"password\": \"{{asistente_pass}}\"}"
+            },
+            "url": "{{base_url}}/auth/login"
+          }
+        },
+        {
+          "name": "Login COCINA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const token = j.access || j.access_token || j.token;",
+                  "pm.test('Token recibido', () => pm.expect(token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('cocina_token', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{cocina_user}}\", \"password\": \"{{cocina_pass}}\"}"
+            },
+            "url": "{{base_url}}/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Categorías",
+      "item": [
+        {
+          "name": "GET Categorías (COCINA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Devuelve lista no vacía', () => pm.expect(list.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/categories/"
+          }
+        },
+        {
+          "name": "POST Categoría (COCINA -> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bloqueado 403 para Cocina', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{cocina_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\": \"Cat Prohibida\"}" },
+            "url": "{{base_url}}/categories/"
+          }
+        },
+        {
+          "name": "POST Categoría Duplicada (ADMIN -> 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conflicto 409 en duplicado', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\": \"abarrotes\"}" },
+            "url": "{{base_url}}/categories/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Alimentos (Foods)",
+      "item": [
+        {
+          "name": "POST Pollo Fresco (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Precio guardado S/. 16.00', () => pm.expect(Number(j.unit_price)).to.eql(16));",
+                  "pm.collectionVariables.set('food_pollo_id', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"PM Pollo Pechuga\", \"category\": \"Carnes y Aves\", \"supply_type\": \"fresco\", \"edible_portion\": 80.0, \"unit\": \"g\", \"unit_price\": 16.0, \"price_unit\": \"kg\", \"calories\": 200.0, \"protein\": 25.0, \"carbohydrates\": 0.0, \"fats\": 10.0, \"fiber\": 0.0, \"sodium\": 80.0}"
+            },
+            "url": "{{base_url}}/foods/"
+          }
+        },
+        {
+          "name": "POST Arroz Seco (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('food_arroz_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"PM Arroz Superior\", \"category\": \"Abarrotes\", \"supply_type\": \"seco\", \"edible_portion\": 100.0, \"unit\": \"g\", \"unit_price\": 5.0, \"price_unit\": \"kg\", \"calories\": 360.0, \"protein\": 7.0, \"carbohydrates\": 80.0, \"fats\": 1.0, \"fiber\": 1.0, \"sodium\": 5.0}"
+            },
+            "url": "{{base_url}}/foods/"
+          }
+        },
+        {
+          "name": "POST Alimento (ASISTENTE -> unit_price forzado a 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Asistente no asigna precio (0.00)', () => pm.expect(Number(j.unit_price)).to.eql(0));",
+                  "pm.collectionVariables.set('food_asist_id', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{asistente_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"PM Papa Test\", \"category\": \"Verduras y Hortalizas\", \"supply_type\": \"fresco\", \"edible_portion\": 85.0, \"unit\": \"g\", \"unit_price\": 99.0, \"price_unit\": \"kg\", \"calories\": 86.0}"
+            },
+            "url": "{{base_url}}/foods/"
+          }
+        },
+        {
+          "name": "PUT Alimento (ASISTENTE -> no cambia precio)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Precio se mantiene en 16.00', () => pm.expect(Number(j.unit_price)).to.eql(16));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{asistente_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"PM Pollo Pechuga\", \"category\": \"Carnes y Aves\", \"supply_type\": \"fresco\", \"edible_portion\": 80.0, \"unit\": \"g\", \"unit_price\": 999.0, \"price_unit\": \"g\", \"calories\": 200.0, \"protein\": 25.0, \"carbohydrates\": 0.0, \"fats\": 10.0, \"fiber\": 0.0, \"sodium\": 80.0}"
+            },
+            "url": "{{base_url}}/foods/{{food_pollo_id}}"
+          }
+        },
+        {
+          "name": "GET Alimentos (COCINA -> precios en 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Todos los precios enmascarados a 0', () => pm.expect(list.every(f => Number(f.unit_price) === 0)).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/foods/"
+          }
+        },
+        {
+          "name": "DELETE Alimento Temporal (ASISTENTE -> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Asistente no puede eliminar (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{asistente_token}}" }],
+            "url": "{{base_url}}/foods/{{food_asist_id}}"
+          }
+        },
+        {
+          "name": "DELETE Alimento Temporal (ADMIN -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('success true', () => pm.expect(pm.response.json().success).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/foods/{{food_asist_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Recetas y Escalado",
+      "item": [
+        {
+          "name": "POST Receta Arroz con Pollo (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Costo total base S/. 4.20', () => pm.expect(j.summary.total_cost).to.eql(4.2));",
+                  "pm.test('Calorías por porción 520', () => pm.expect(j.summary.nutrition_per_portion.calories).to.eql(520));",
+                  "pm.collectionVariables.set('recipe_id', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"PM Arroz con Pollo\", \"description\": \"Preparación estándar\", \"base_portions\": 2, \"ingredients\": [{\"food_id\": {{food_pollo_id}}, \"quantity\": 160}, {\"food_id\": {{food_arroz_id}}, \"quantity\": 200}]}"
+            },
+            "url": "{{base_url}}/recipes/"
+          }
+        },
+        {
+          "name": "DELETE Pollo en uso en Receta (ADMIN -> 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RestrictedError 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/foods/{{food_pollo_id}}"
+          }
+        },
+        {
+          "name": "GET Escalar Receta 10 porciones (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Costo escalado S/. 21.00', () => pm.expect(j.total_cost).to.eql(21));",
+                  "pm.test('Calorías totales 5200', () => pm.expect(j.total_calories).to.eql(5200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/recipes/{{recipe_id}}/scale?target_portions=10"
+          }
+        },
+        {
+          "name": "GET Escalar Receta 10 porciones (COCINA -> costos 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Costos en 0 para Cocina', () => {",
+                  "  pm.expect(j.total_cost).to.eql(0);",
+                  "  pm.expect(j.cost_per_portion).to.eql(0);",
+                  "  pm.expect(j.required_ingredients.every(i => i.cost === 0)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/recipes/{{recipe_id}}/scale?target_portions=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Menús, Duplicación, Adecuación y Compras",
+      "item": [
+        {
+          "name": "POST Menú Semanal (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Horario ordenado Almuerzo -> Cena', () => pm.expect(j.schedule.map(s => s.meal_time)).to.eql(['Almuerzo', 'Cena']));",
+                  "pm.collectionVariables.set('menu_id', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"PM Menú S1\", \"start_date\": \"2026-06-01\", \"end_date\": \"2026-06-07\", \"diet_type\": \"Normal\", \"daily_budget_limit\": 14.0, \"target_calories\": 1000.0, \"schedule\": [{\"recipe_id\": {{recipe_id}}, \"day_of_week\": \"Lunes\", \"meal_time\": \"Cena\", \"portions\": 10}, {\"recipe_id\": {{recipe_id}}, \"day_of_week\": \"Lunes\", \"meal_time\": \"Almuerzo\", \"portions\": 10}]}"
+            },
+            "url": "{{base_url}}/menus/"
+          }
+        },
+        {
+          "name": "POST Duplicar Menú (ASISTENTE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Nombre copia y fechas +7 días', () => {",
+                  "  pm.expect(j.name).to.eql('PM Menú S1 (Copia)');",
+                  "  pm.expect(j.start_date).to.eql('2026-06-08');",
+                  "  pm.expect(j.end_date).to.eql('2026-06-14');",
+                  "});",
+                  "pm.collectionVariables.set('menu_copy_id', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{asistente_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{base_url}}/menus/{{menu_id}}/duplicate"
+          }
+        },
+        {
+          "name": "GET Adecuación (ADMIN -> Óptimo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Estado Óptimo y dentro de presupuesto', () => {",
+                  "  pm.expect(j.status).to.eql('Óptimo');",
+                  "  pm.expect(j.budget_status).to.eql('Dentro de presupuesto');",
+                  "  pm.expect(j.average_daily_cost_per_diner).to.eql(4.2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/adequacy"
+          }
+        },
+        {
+          "name": "GET Adecuación (COCINA -> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cocina bloqueada en Adecuación (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/adequacy"
+          }
+        },
+        {
+          "name": "GET Compras Menú (ADMIN -> S/. 42.00)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Total S/. 42.00', () => pm.expect(pm.response.json().total_menu_cost).to.eql(42));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/groceries?supply_type=all"
+          }
+        },
+        {
+          "name": "GET Compras Menú (COCINA -> costos 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Costos en 0 para Cocina', () => pm.expect(j.total_menu_cost).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/groceries?supply_type=all"
+          }
+        },
+        {
+          "name": "GET Consolidado Multi-Menú (ADMIN -> S/. 84.00)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Total consolidado S/. 84.00', () => pm.expect(pm.response.json().total_menu_cost).to.eql(84));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/groceries/consolidate?menu_ids={{menu_id}},{{menu_copy_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Exportaciones (XLSX / PDF)",
+      "item": [
+        {
+          "name": "GET Export Compras XLSX (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type XLSX', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml.sheet'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/export/groceries?format=xlsx"
+          }
+        },
+        {
+          "name": "GET Export Adecuación PDF (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/export/adequacy?format=pdf"
+          }
+        },
+        {
+          "name": "GET Export Adecuación PDF (COCINA -> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cocina bloqueada en Export Adecuación (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/export/adequacy?format=pdf"
+          }
+        },
+        {
+          "name": "GET Export Dosificación PDF (COCINA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{cocina_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}/export/dosification?day_of_week=Lunes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Limpieza (Deletes en orden)",
+      "item": [
+        {
+          "name": "DELETE Menú Copia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_copy_id}}"
+          }
+        },
+        {
+          "name": "DELETE Menú S1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "DELETE Receta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/recipes/{{recipe_id}}"
+          }
+        },
+        {
+          "name": "DELETE Pollo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/foods/{{food_pollo_id}}"
+          }
+        },
+        {
+          "name": "DELETE Arroz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{base_url}}/foods/{{food_arroz_id}}"
+          }
+        }
+      ]
+    }
+  ]
+}

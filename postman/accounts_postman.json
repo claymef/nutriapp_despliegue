@@ -1,0 +1,240 @@
+{
+  "info": {
+    "name": "Accounts API - Auth & Users QA",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/api" },
+    { "key": "admin_username", "value": "admin" },
+    { "key": "admin_password", "value": "admin123" },
+    { "key": "access_token", "value": "" },
+    { "key": "refresh_token", "value": "" },
+    { "key": "created_user_id", "value": "" },
+    { "key": "cocina_access_token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Devuelve tokens y rol ADMIN', () => {",
+              "  pm.expect(data.access).to.be.a('string');",
+              "  pm.expect(data.refresh).to.be.a('string');",
+              "  pm.expect(data.user.role).to.eql('ADMIN');",
+              "});",
+              "pm.collectionVariables.set('access_token', data.access);",
+              "pm.collectionVariables.set('refresh_token', data.refresh);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+        },
+        "url": "{{base_url}}/auth/login"
+      }
+    },
+    {
+      "name": "2. Auth Me (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Usuario coincide', () => {",
+              "  pm.expect(pm.response.json().username).to.eql(pm.collectionVariables.get('admin_username'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+        "url": "{{base_url}}/auth/me"
+      }
+    },
+    {
+      "name": "3. Refresh Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.expect(data.access).to.be.a('string');",
+              "pm.collectionVariables.set('access_token', data.access);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}"
+        },
+        "url": "{{base_url}}/auth/refresh"
+      }
+    },
+    {
+      "name": "4. Crear Usuario Temporal (COCINA)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Rol COCINA asignado', () => pm.expect(data.role).to.eql('COCINA'));",
+              "pm.collectionVariables.set('created_user_id', String(data.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"qa_cocina_tmp\",\n  \"password\": \"Temp1234\",\n  \"first_name\": \"QA\",\n  \"last_name\": \"Cocina\",\n  \"email\": \"qa_cocina@test.com\",\n  \"role\": \"COCINA\"\n}"
+        },
+        "url": "{{base_url}}/users/"
+      }
+    },
+    {
+      "name": "5. Login Usuario Temporal",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('cocina_access_token', pm.response.json().access);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"qa_cocina_tmp\",\n  \"password\": \"Temp1234\"\n}"
+        },
+        "url": "{{base_url}}/auth/login"
+      }
+    },
+    {
+      "name": "6. Listar Usuarios como COCINA (Debe ser 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rechaza con 403 Forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{cocina_access_token}}" }],
+        "url": "{{base_url}}/users/"
+      }
+    },
+    {
+      "name": "7. Actualizar Rol a ASISTENTE (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Rol actualizado', () => pm.expect(pm.response.json().role).to.eql('ASISTENTE'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"ASISTENTE\"\n}"
+        },
+        "url": "{{base_url}}/users/{{created_user_id}}"
+      }
+    },
+    {
+      "name": "8. Reset Password Usuario Temporal (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"new_password\": \"NuevoPass99\"\n}"
+        },
+        "url": "{{base_url}}/users/{{created_user_id}}/reset-password"
+      }
+    },
+    {
+      "name": "9. Eliminar Usuario Temporal (Cleanup)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+        "url": "{{base_url}}/users/{{created_user_id}}"
+      }
+    }
+  ]
+}
